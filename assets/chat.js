@@ -32,11 +32,22 @@
   const backToIdle = (ms) => { clearTimeout(idleTimer); idleTimer = setTimeout(() => mood('idle', 'TEMU siap mendengarkan.'), ms); };
   backToIdle(2600);
 
+  // Jawaban tetap untuk pertanyaan tentang pembuat/tujuan HEALO (tetap jalan walau AI sedang gangguan).
+  const ABOUT_REPLY = "HEALO with TEMU dikembangkan oleh tiga siswa:\n• Dewi Queen (SMA Negeri 3 Surakarta)\n• Velina Anggia Putri (SMA Negeri 1 Surakarta)\n• Adelia Putri Sofie Ana (SMA Negeri 1 Surakarta)\n\nHEALO dibuat karena banyak remaja mengalami peristiwa berat, tetapi belum memahami gejala trauma dan tidak tahu ke mana harus mencari pertolongan. Melalui edukasi PTSD, skrining awal PCL-5, TEMU sebagai teman bercerita, dan Pusat Bantuan, HEALO membantu siswa mengenali perasaannya sejak dini dan terhubung dengan guru BK, psikolog, serta Puskesmas.\n\nHEALO bekerja sama dengan Dinas Kesehatan Kota Surakarta serta Puskesmas Ngoresan, Sibela, dan Pucangsawit, dan mendukung program Posyandu Plus 6 SPM Kota Surakarta. Isinya telah divalidasi oleh tiga psikolog: Hastuti Rifayani, M.Psi., Psikolog; Nasri Ika Yuliati, M.Psi., Psikolog; dan Fera Harikna, M.Psi., Psikolog.";
+  const ABOUT_RE = /(siapa\s*(yang|yg)?\s*(mem|me|di)?(buat|bikin|kembangkan|ciptakan|rancang)(kan)?\s*(healo|temu|aplikasi|app|web|website|ini)|(pembuat|pengembang|developer|kreator)(nya)?\s*(healo|temu|aplikasi|app|web|ini)|(healo|temu|aplikasi\s+ini|web\s+ini)\s*(dibuat|dikembangkan|diciptakan)\s*(oleh|sama|siapa)|tim\s+(healo|temu|pembuat|pengembang)|tentang\s+(healo|aplikasi\s+ini|web\s+ini)|(kenapa|mengapa|untuk\s+apa)\s+(healo|aplikasi\s+ini|temu|web\s+ini)\s+dibuat|tujuan\s+(healo|aplikasi\s+ini|pembuatan\s+healo)|who\s+(made|created|built)\s+(this|healo|temu))/i;
+
   async function ask(text) {
     clearTimeout(idleTimer);
     add('user', text);
     history.push({ role: 'user', text });
 
+    if (!window.healoIsCrisis(text) && ABOUT_RE.test(text)) {
+      add('model', ABOUT_REPLY);
+      history.push({ role: 'model', text: ABOUT_REPLY });
+      mood('happy', 'Senang bisa memperkenalkan HEALO!');
+      backToIdle(2600);
+      return;
+    }
     if (window.healoIsCrisis(text)) {
       add('model', CRISIS_REPLY, 'crisis');
       history.push({ role: 'model', text: CRISIS_REPLY });

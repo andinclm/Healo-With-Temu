@@ -1,5 +1,5 @@
 // Service worker: keeps HEALO's pages available offline. The AI chat (/api/) always goes to the network.
-const CACHE = 'healo-v6';
+const CACHE = 'healo-v7';
 const FILES = [
   './', 'index.html', 'edukasi.html', 'skrining.html', 'temu.html', 'bantuan.html',
   'assets/style.css', 'assets/common.js', 'assets/screening.js', 'assets/chat.js', 'assets/temu.js',
