@@ -114,6 +114,12 @@ export default async (req) => {
     if (!res.ok) {
       const detail = await res.text();
       console.error('Gemini error', res.status, detail);
+      // ===== SEMENTARA (debug): tampilkan alasan dari Google di chat. Hapus blok ini setelah masalah selesai. =====
+      let why = '';
+      try { const e = JSON.parse(detail).error || {}; why = [e.status, e.message, (e.details || []).map((d) => d.reason).filter(Boolean).join(',')].filter(Boolean).join(' | '); } catch { why = detail; }
+      why = String(why).replace(/AQ\.[\w-]+|AIza[\w-]+/g, '[key]').slice(0, 300);
+      return json({ reply: 'DEBUG Gemini ' + res.status + ': ' + why }, 502);
+      // ===== akhir debug =====
       // Short code helps the admin: 400 = API key salah, 403 = key tidak diizinkan, 404 = nama model salah.
       return json({ reply: t('Maaf, TEMU sedang mengalami gangguan. Silakan coba lagi nanti. (Kode ', 'Sorry, TEMU is having some trouble. Please try again later. (Code ') + res.status + ')' }, 502);
     }
