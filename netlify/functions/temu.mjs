@@ -46,6 +46,21 @@ const CRISIS_REPLY =
   '• Atau temui guru BK, orang tua, atau orang dewasa yang kamu percaya, dan usahakan tidak sendirian untuk sementara.\n\n' +
   'Kamu tidak harus menghadapinya sendirian.';
 
+// ===== Versi bahasa Inggris (dipakai kalau pengguna memilih English) =====
+const LANGUAGE_RULE_EN = `
+
+IMPORTANT LANGUAGE RULE: The user chose English. Always reply in simple, warm, polite English, even if the user writes in Indonesian. Keep every rule above (max about 120 words, plain text, no diagnosis, no medicine names). For emergencies give: Emergency 112; Healing119 (Indonesian Ministry of Health) 119 ext. 8 (healing119.id); and suggest seeing a school counselor or a trusted adult right away.`;
+
+const CRISIS_REPLY_EN =
+  'Thank you for sharing. It sounds like you are going through a really hard time, and your safety matters most.\n\n' +
+  'Please reach out for help right now:\n• Emergency: 112\n• Healing119 (Ministry of Health): 119 ext. 8 (healing119.id)\n' +
+  '• Or see your school counselor, a parent, or an adult you trust, and try not to be alone for now.\n\n' +
+  "You don't have to face this alone.";
+
+// Pesan singkat untuk dua bahasa: t('teks indonesia', 'english text')
+let LANG = 'id';
+const t = (id, en) => (LANG === 'en' ? en : id);
+
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
@@ -60,21 +75,24 @@ export default async (req) => {
   let body;
   try { body = await req.json(); } catch { return json({ reply: 'Pesan tidak dapat dibaca. Silakan coba lagi.' }, 400); }
 
+  // Bahasa yang dipilih di aplikasi ('id' atau 'en'), dikirim oleh assets/chat.js
+  LANG = body?.lang === 'en' ? 'en' : 'id';
+
   const messages = (Array.isArray(body?.messages) ? body.messages : [])
     .filter((m) => m && typeof m.text === 'string' && m.text.trim())
     .slice(-10)
     .map((m) => ({ role: m.role === 'model' ? 'model' : 'user', text: m.text.slice(0, 800) }));
   const last = messages[messages.length - 1];
-  if (!last || last.role !== 'user') return json({ reply: 'Silakan tulis pesanmu terlebih dahulu.' }, 400);
+  if (!last || last.role !== 'user') return json({ reply: t('Silakan tulis pesanmu terlebih dahulu.', 'Please write your message first.') }, 400);
 
   // Safety first: crisis words get fixed, checked contacts without calling the AI.
-  if (isCrisis(last.text)) return json({ reply: CRISIS_REPLY, crisis: true });
+  if (isCrisis(last.text)) return json({ reply: LANG === 'en' ? CRISIS_REPLY_EN : CRISIS_REPLY, crisis: true });
 
   const env = (k) => (globalThis.Netlify?.env?.get?.(k)) ?? process.env[k];
   const key = env('GEMINI_API_KEY');
   const model = env('GEMINI_MODEL') || MODEL_DEFAULT;
   if (!key) {
-    return json({ reply: 'TEMU belum disambungkan ke AI. Admin perlu mengisi GEMINI_API_KEY di pengaturan Netlify.' }, 500);
+    return json({ reply: t('TEMU belum disambungkan ke AI. Admin perlu mengisi GEMINI_API_KEY di pengaturan Netlify.', 'TEMU is not connected to the AI yet. The admin needs to set GEMINI_API_KEY in Netlify settings.') }, 500);
   }
 
   // Gemini needs the conversation to start with a user turn.
@@ -85,28 +103,28 @@ export default async (req) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
+        systemInstruction: { parts: [{ text: LANG === 'en' ? SYSTEM + LANGUAGE_RULE_EN : SYSTEM }] },
         contents: messages.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
         generationConfig: { temperature: 0.6, maxOutputTokens: 400 }
       })
     });
     if (res.status === 429) {
-      return json({ reply: 'TEMU sedang menerima banyak pesan. Silakan tunggu sekitar satu menit, lalu coba lagi. Jika membutuhkan bantuan segera, buka Pusat Bantuan.' }, 429);
+      return json({ reply: t('TEMU sedang menerima banyak pesan. Silakan tunggu sekitar satu menit, lalu coba lagi. Jika membutuhkan bantuan segera, buka Pusat Bantuan.', 'TEMU is getting a lot of messages right now. Please wait about a minute and try again. If you need help right away, open the Help Center.') }, 429);
     }
     if (!res.ok) {
       const detail = await res.text();
       console.error('Gemini error', res.status, detail);
       // Short code helps the admin: 400 = API key salah, 403 = key tidak diizinkan, 404 = nama model salah.
-      return json({ reply: 'Maaf, TEMU sedang mengalami gangguan. Silakan coba lagi nanti. (Kode ' + res.status + ')' }, 502);
+      return json({ reply: t('Maaf, TEMU sedang mengalami gangguan. Silakan coba lagi nanti. (Kode ', 'Sorry, TEMU is having some trouble. Please try again later. (Code ') + res.status + ')' }, 502);
     }
     const data = await res.json();
     const reply = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
     return json({
-      reply: reply || 'Maaf, aku belum bisa menjawab itu. Silakan ajukan pertanyaan dengan kalimat lain.'
+      reply: reply || t('Maaf, aku belum bisa menjawab itu. Silakan ajukan pertanyaan dengan kalimat lain.', "Sorry, I can't answer that yet. Please try asking in a different way.")
     });
   } catch (err) {
     console.error(err);
-    return json({ reply: 'Maaf, TEMU tidak bisa terhubung ke AI saat ini. Silakan coba beberapa saat lagi.' }, 502);
+    return json({ reply: t('Maaf, TEMU tidak bisa terhubung ke AI saat ini. Silakan coba beberapa saat lagi.', "Sorry, TEMU can't connect to the AI right now. Please try again in a moment.") }, 502);
   }
 };
 
